@@ -7,11 +7,16 @@ ASICEN ASV5211 ブリッジを使う USB 地デジチューナーを、Linux の
 
 | 機種 | warm の USB ID | 状態 |
 |---|---|---|
-| I-O DATA GV-MACTV（初代 m2TV） | 04bb:0523 | 実機確認済みの手順で実装 |
+| I-O DATA GV-MACTV（初代 m2TV） | 04bb:0523 | 実機確認済み |
 | Quixun QRS-UT100B | 3275:7020 | recfriio の実績ある手順で実装 |
+| I-O DATA GV-MVP/HZ2W | 04bb:0526 | 実機確認済み（2 系統とも） |
 
-将来の追加予定: GV-MVP/HZ2W、PLEX PX-S3U 系（プロファイル追加で対応する
+将来の追加予定: PLEX PX-S3U 系（プロファイル追加で対応する
 構造になっています）。
+
+HZ2W は 2 系統あり、`--tuner 0|1` で選びます（カードは 0 系統目側のみ）。
+録画の解除シードは `--seed a|b|c`（既定 b）で、`recasv seed` で
+ホスト側計算の候補も確認できます。
 
 ## ファームウェア
 

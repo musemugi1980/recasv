@@ -19,6 +19,9 @@ const (
 	FrontendMJ110 Frontend = iota
 	// FrontendUT100B は QRS-UT100B（復調は I2C 0x20、TC90522 系）。
 	FrontendUT100B
+	// FrontendHZ2W は GV-MVP/HZ2W（2 系統、復調は生 I2C 0xf0 経由で
+	// 0x30／0x34、ASIC は 0x4a／0x4c、カードは 5606B 方式）。
+	FrontendHZ2W
 )
 
 // Profile は 1 機種分の差分。
@@ -36,15 +39,33 @@ type Profile struct {
 	// UT100B（recfriio の手順）は Tune の中でフィルタ設定と要求 0x06 まで送る。
 	// GV-MACTV は URB を張ってからフィルタ経路と要求 0x06 を送る。
 	StreamStartInTune bool
+	// WatchdogRaw は、周期処理の要求 0x22 を wLength=1（状態バイトだけ）で
+	// 送る機種か。GV-MACTV の純正ファームは wLength=2 で毎回 STALL し、
+	// HZ2W でも wLength=2 で録画のたびに STALL が出たため、両機種とも
+	// wLength=1 で送る（2026-12-30 の実機確認）。
+	WatchdogRaw bool
 }
 
 // MACTV は I-O DATA GV-MACTV（初代 m2TV）。
 var MACTV = &Profile{
-	Name:     "GV-MACTV",
-	WarmID:   usbfs.ID{Vendor: 0x04bb, Product: 0x0523},
-	CardAddr: 0x48,
-	Frontend: FrontendMJ110,
-	BulkEP:   0x81,
+	Name:        "GV-MACTV",
+	WarmID:      usbfs.ID{Vendor: 0x04bb, Product: 0x0523},
+	CardAddr:    0x48,
+	Frontend:    FrontendMJ110,
+	BulkEP:      0x81,
+	WatchdogRaw: true,
+}
+
+// HZ2W は I-O DATA GV-MVP/HZ2W。2 系統あり、CardAddr と BulkEP は
+// 1 系統目（チューナー 0）のもの。2 系統目は ASIC 0x4c、バルク 0x82。
+// チューナーの選択は Board.Tuner で持ち、frontend が解釈する。
+var HZ2W = &Profile{
+	Name:        "GV-MVP/HZ2W",
+	WarmID:      usbfs.ID{Vendor: 0x04bb, Product: 0x0526},
+	CardAddr:    0x4a,
+	Frontend:    FrontendHZ2W,
+	BulkEP:      0x81,
+	WatchdogRaw: true,
 }
 
 // UT100B は Quixun QRS-UT100B。
@@ -58,7 +79,7 @@ var UT100B = &Profile{
 }
 
 // All は対応機種の一覧。
-func All() []*Profile { return []*Profile{MACTV, UT100B} }
+func All() []*Profile { return []*Profile{MACTV, UT100B, HZ2W} }
 
 // ByWarmID は warm の USB ID から機種を引く。
 func ByWarmID(id usbfs.ID) (*Profile, bool) {
@@ -77,6 +98,8 @@ func ByName(name string) (*Profile, bool) {
 		return MACTV, true
 	case "ut100b", "QRS-UT100B":
 		return UT100B, true
+	case "hz2w", "GV-MVP/HZ2W":
+		return HZ2W, true
 	}
 	return nil, false
 }

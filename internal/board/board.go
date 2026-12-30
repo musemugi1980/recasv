@@ -29,6 +29,8 @@ type Board struct {
 	// CardAddr は ASIC の I2C アドレス。既定は Profile.CardAddr で、
 	// フロントエンドの初期化が確定させることがある（UT100B）。
 	CardAddr uint8
+	// Tuner はチューナー系統の番号（0 か 1）。2 系統ある機種（HZ2W）でだけ使う。
+	Tuner int
 	// Sleep は待つ関数（試験で差し替える）。
 	Sleep func(time.Duration)
 	// Log に書く先があれば、経過を書く。
@@ -177,6 +179,71 @@ func (b *Board) ResetASIC() error {
 	return nil
 }
 
+// BootHZ2W は GV-MVP/HZ2W の基板を起動する（rechz2w の board.Open と同じ）。
+// 起動時の GPIO（主 0xfb/0x07、拡張 0x02/0x0d）、要求 0x17（wValue=2）、
+// 両系統の ASIC のリセットと版確認（0x06）まで行い、keepalive を始める。
+// CardAddr は選んだチューナーの ASIC（0x4a／0x4c）にする。
+func (b *Board) BootHZ2W() error {
+	br := b.bridge
+	if err := br.GPIO(0xfb, 0x07); err != nil {
+		return fmt.Errorf("起動時の GPIO（主）: %w", err)
+	}
+	if err := br.GPIOEx(0x02, 0x0d); err != nil {
+		return fmt.Errorf("起動時の GPIO（拡張）: %w", err)
+	}
+	if _, err := br.SysCtrlRead(0x0002); err != nil {
+		return fmt.Errorf("要求 0x17: %w", err)
+	}
+	// 解除ラウンドは両方の ASIC にシードを書くため、両系統とも起こす。
+	for _, t := range []struct {
+		addr, mask uint8
+	}{{0x4a, 0x11}, {0x4c, 0x80}} {
+		if err := b.resetASICPulse(t.addr, t.mask); err != nil {
+			return err
+		}
+	}
+	if b.Tuner == 1 {
+		b.CardAddr = 0x4c
+	} else {
+		b.CardAddr = 0x4a
+	}
+	b.StartKeepalive()
+	return nil
+}
+
+// resetASICPulse は HZ2W 式の ASIC リセット（GPIO のパルス＋版確認）。
+// 応答が無ければ、主 GPIO を mask 0xd5 で 0→0xff にしてからやり直す
+// （前回の閉じる手順の後の再オープンで起きる。rechz2w の実機記録）。
+func (b *Board) resetASICPulse(addr, mask uint8) error {
+	br := b.bridge
+	pulse := func(waits ...time.Duration) {
+		for i, v := range []uint8{0xff, 0x00, 0xff} {
+			_ = br.GPIO(mask, v)
+			if i < len(waits) {
+				b.sleep(waits[i])
+			}
+		}
+	}
+	pulse(25*time.Millisecond, 25*time.Millisecond, 50*time.Millisecond)
+	v, ok, err := br.RegRead(addr, 0x09)
+	if err != nil {
+		if e := br.GPIO(0xd5, 0x00); e == nil && br.GPIO(0xd5, 0xff) == nil {
+			pulse(40*time.Millisecond, 40*time.Millisecond, 40*time.Millisecond)
+			v, ok, err = br.RegRead(addr, 0x09)
+		}
+	}
+	if err != nil {
+		return fmt.Errorf("ASIC（%#02x）の版の読み出し: %w", addr, err)
+	}
+	if !ok {
+		return fmt.Errorf("ASIC（%#02x）の版の読み出しが成功と応答されない", addr)
+	}
+	if v != 0x06 {
+		return fmt.Errorf("ASIC（%#02x）の版は %#02x；0x06 が要る", addr, v)
+	}
+	return nil
+}
+
 // StartKeepalive は周期的な処理をバックグラウンドで回し始める。
 // 437.5 ms ごとに ASIC のレジスタ 0x04 の読み出し、約 6 秒ごとに要求 0x22
 // （wValue 0、続けて 1）。止めると約 25 秒で機器が USB から消えるため、
@@ -199,13 +266,18 @@ func (b *Board) StartKeepalive() {
 					fmt.Fprintf(b.Log, "keepalive: ASIC の状態の読み出しに失敗: %v\n", err)
 				}
 			case <-watchdogTick.C:
-				// 要求 0x22 は応答が状態バイトだけ（wLength=1）。長く取ると
-				// GV-MACTV の純正ファームでは STALL する（実機確認）。
-				if _, err := b.bridge.RawSend(asv5211.ReqWatchdog, 0, 0, 1); err != nil {
+				// 要求 0x22 の応答の長さは機種で違う。GV-MACTV の純正ファームは
+				// wLength=1（状態バイトだけ）でないと STALL する（実機確認）。
+				// ほかは rechz2w で実績のある wLength=2 の形で送る。
+				send := b.bridge.Send
+				if b.Profile.WatchdogRaw {
+					send = b.bridge.RawSend
+				}
+				if _, err := send(asv5211.ReqWatchdog, 0, 0, 1); err != nil {
 					fmt.Fprintf(b.Log, "keepalive: 要求 0x22（wValue 0）に失敗: %v\n", err)
 					continue
 				}
-				if _, err := b.bridge.RawSend(asv5211.ReqWatchdog, 1, 0, 1); err != nil {
+				if _, err := send(asv5211.ReqWatchdog, 1, 0, 1); err != nil {
 					fmt.Fprintf(b.Log, "keepalive: 要求 0x22（wValue 1）に失敗: %v\n", err)
 				}
 			}
@@ -235,6 +307,19 @@ func (b *Board) Close() error {
 		_ = br.RegWrite(b.CardAddr, 0x80, 0x00)
 		_ = br.RegWrite(b.CardAddr, 0x04, 0x00)
 		_ = br.RegWrite(b.CardAddr, 0x00, 0x00)
+		_, _ = br.Send(asv5211.ReqReq21, 0, 0, 0)
+		_ = br.GPIO(0xd4, 0x00)
+		_ = br.GPIO(0x08, 0x08)
+	}
+	if b.Profile.Frontend == profile.FrontendHZ2W {
+		// rechz2w の閉じる手順（両系統分）。
+		_ = br.StreamStop(0)
+		_ = br.StreamStop(1)
+		_ = br.RegWrite(0x4c, 0x80, 0x00)
+		_, _ = br.Send(asv5211.ReqReq21, 1, 0, 0)
+		_ = br.RegWrite(0x4a, 0x80, 0x00)
+		_ = br.RegWrite(0x4a, 0x04, 0x00)
+		_ = br.RegWrite(0x4a, 0x00, 0x00)
 		_, _ = br.Send(asv5211.ReqReq21, 0, 0, 0)
 		_ = br.GPIO(0xd4, 0x00)
 		_ = br.GPIO(0x08, 0x08)

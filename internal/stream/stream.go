@@ -89,9 +89,15 @@ func (c CardECM) ProcessECM(content []byte) ([16]byte, error) {
 	return cw, nil
 }
 
+// ECMProcessor は ECM（30B）から CW（16B、奇数鍵が先）を得る口。
+// CardECM（recfriio 系カード）と card.HZ2WCard（5606B 系）が満たす。
+type ECMProcessor interface {
+	ProcessECM(content []byte) ([16]byte, error)
+}
+
 // CWExchanger は ECM が変わるたびにカードと CW を交換する。
 type CWExchanger struct {
-	Card CardECM
+	Card ECMProcessor
 	// Source は最新の ECM を返す（ecm.Extractor）。
 	Source interface {
 		Latest() ([]byte, bool)

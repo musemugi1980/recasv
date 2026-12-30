@@ -38,10 +38,17 @@ const PacketSize = 188
 // StreamCipher は ASIE5606 が USB 転送でかける DES を外す。
 type StreamCipher struct {
 	head, tail cipher.Block
+	whitening  [8]byte
 }
 
-// NewStreamCipher は StreamCipher を作る。
+// NewStreamCipher は StreamCipher を作る（0x10〜0x1f が全部 0 のときの鍵）。
 func NewStreamCipher() *StreamCipher {
+	return NewStreamCipherWithKeys(whitening, keyHead, keyTail)
+}
+
+// NewStreamCipherWithKeys は、シードに対応する whitening と DES 鍵で
+// StreamCipher を作る（HZ2W のシード候補ごとに鍵が違うため）。
+func NewStreamCipherWithKeys(whitening [8]byte, keyHead, keyTail []byte) *StreamCipher {
 	head, err := des.NewCipher(keyHead)
 	if err != nil {
 		panic(err)
@@ -50,7 +57,7 @@ func NewStreamCipher() *StreamCipher {
 	if err != nil {
 		panic(err)
 	}
-	return &StreamCipher{head: head, tail: tail}
+	return &StreamCipher{head: head, tail: tail, whitening: whitening}
 }
 
 // DecryptPacket は 188 バイトのパケット src の DES を外して dst に書く（dst と src は同じでもよい）。
@@ -63,7 +70,7 @@ func (d *StreamCipher) DecryptPacket(dst, src []byte) {
 	for i := 4; i < PacketSize; i += 8 {
 		n := min(8, PacketSize-i)
 		for j := range n {
-			block[j] = src[i+j] ^ whitening[j]
+			block[j] = src[i+j] ^ d.whitening[j]
 		}
 		if i < 4+128 {
 			d.head.Decrypt(block[:], block[:])

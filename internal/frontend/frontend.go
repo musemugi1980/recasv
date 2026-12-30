@@ -68,6 +68,12 @@ func New(b *board.Board) (Frontend, error) {
 		return &MJ110{env: e, cardAddr: b.Profile.CardAddr}, nil
 	case profile.FrontendUT100B:
 		return &UT100B{env: e, cardAddr: b.Profile.CardAddr}, nil
+	case profile.FrontendHZ2W:
+		demod, cardAddr := uint8(0x30), uint8(0x4a)
+		if b.Tuner == 1 {
+			demod, cardAddr = 0x34, 0x4c
+		}
+		return &HZ2W{env: e, demodAddr: demod, cardAddr: cardAddr, Tuner: b.Tuner}, nil
 	}
 	return nil, fmt.Errorf("未知のフロントエンド種別 %d", b.Profile.Frontend)
 }

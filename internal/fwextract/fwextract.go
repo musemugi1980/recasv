@@ -9,11 +9,18 @@
 // 取り出す。ファームウェア本体はベンダー著作物なので repo には入れず、
 // 使う人が自分のドライバから抽出する。
 //
-// 格納形式は 2 系統ある。
-//   - Mac のローダー（AsicenUsbLoader）: AES-128-ECB で暗号化した後に各バイト +1。
-//     イメージはシンボル _FirmBin、起動アドレスは _FirmwareStartAddr の格納値。
-//   - Windows のローダー（AS11Loader 系 .sys）: 各バイト +1 の後に AES-128-ECB で暗号化。
-//     起動アドレスはイメージの 8 バイト前に格納された 2 バイト。
+// 格納の変換は 2 系統ある（符号化の向きが逆）。
+//   - 系統 A: AES-128-ECB で暗号化した後に各バイト +1（Mac のローダーと
+//     Quixun の Windows ローダーがこの系統）。
+//   - 系統 B: 各バイト +1 の後に AES-128-ECB で暗号化（I-O DATA と
+//     PLEX の Windows ローダー）。
+//
+// 置き場所はファイルの形式で決まる。
+//   - Mac のローダー（AsicenUsbLoader）: イメージはシンボル _FirmBin、
+//     起動アドレスは _FirmwareStartAddr の格納値。
+//   - Windows のローダー（AS11Loader 系 .sys）: 起動アドレスはイメージの
+//     8 バイト前に格納された 2 バイト。1 つのファイルに複数の版が
+//     入っていることがある。
 //
 // どちらの形式でも、復号したイメージは 0x4000 バイトで、
 // 0x0c00..0x2000 と 0x2400..0x2800 が 0 で埋まっている（穴）。
@@ -232,15 +239,23 @@ func ExtractMacLoader(data []byte) (*Result, error) {
 	return newResult(image, index, "mac-kext"), nil
 }
 
+// oldFirmwareSHA256 は、どのローダーにも予備として入っている古い版。
+// ローダー自身はこの版を送らないので、ほかに候補があればそちらを選ぶ。
+const oldFirmwareSHA256 = "d134890df91427d405ad5619588e63e3220e21f972ede18a9701fec5686b4816"
+
 // ExtractWindowsLoader は Windows のローダー（.sys）から取り出す。
 // 格納されたイメージは、穴の部分が同じ 16 バイトの繰り返しになる
 // （0 が続く範囲が同じブロックの暗号文になるため）。その繰り返しを探して
 // イメージの先頭を決め、復号と穴の確認で確定する。
+// 格納の変換はファイルごとに系統 A／B のどちらか分からないので、
+// 候補ごとに両方の復号を試す。複数の版が入っているファイルでは、
+// 古い版（oldFirmwareSHA256）でない最初の候補を返す。
 func ExtractWindowsLoader(data []byte) (*Result, error) {
 	// 2 つ目の穴（0x2400 から 0x400 バイト）は 64 ブロックの繰り返し。
 	// 32 ブロック以上の繰り返しがあれば、その 0x2400 バイト前を候補にし、
 	// 復号して穴が 0 になることで確定する。イメージの先頭はファイルの
 	// 16 バイト境界にあるとは限らないので、1 バイトずつ探す。
+	var first *Result
 	for offset := 0; offset+32 <= len(data); offset++ {
 		block := data[offset : offset+16]
 		if !bytes.Equal(data[offset+16:offset+32], block) {
@@ -254,14 +269,27 @@ func ExtractWindowsLoader(data []byte) (*Result, error) {
 		if run >= 32 {
 			start := offset - 0x2400
 			if start >= 8 && start+imageSize <= len(data) {
-				image := decodeWindows(data[start : start+imageSize])
-				if validate(image) == nil {
-					index := binary.LittleEndian.Uint16(data[start-8:])
-					return newResult(image, index, "windows-sys"), nil
+				stored := data[start : start+imageSize]
+				for _, decode := range []func([]byte) []byte{decodeWindows, decodeMac} {
+					image := decode(stored)
+					if validate(image) == nil {
+						index := binary.LittleEndian.Uint16(data[start-8:])
+						r := newResult(image, index, "windows-sys")
+						if first == nil {
+							first = r
+						}
+						if r.Digest != oldFirmwareSHA256 {
+							return r, nil
+						}
+						break
+					}
 				}
 			}
 			offset += run*16 - 1
 		}
+	}
+	if first != nil {
+		return first, nil
 	}
 	return nil, fmt.Errorf("Windows ローダーの中にファームウェアが見つからない")
 }

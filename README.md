@@ -8,7 +8,7 @@ ASICEN ASV5211 ブリッジを使う USB 地デジチューナーを、Linux の
 | 機種 | warm の USB ID | 状態 |
 |---|---|---|
 | I-O DATA GV-MACTV（初代 m2TV） | 04bb:0523 | 実機確認済み |
-| Quixun QRS-UT100B | 3275:7020 | recfriio の実績ある手順で実装 |
+| Quixun QRS-UT100B | 3275:7020 | 実機確認済み |
 | I-O DATA GV-MVP/HZ2W | 04bb:0526 | 実機確認済み（2 系統とも） |
 
 将来の追加予定: PLEX PX-S3U 系（プロファイル追加で対応する

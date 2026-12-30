@@ -154,6 +154,27 @@ func (b *Bridge) RegRead(addr, reg uint8) (value uint8, ok bool, err error) {
 	return data[0], true, nil
 }
 
+// RegReadStatus は RegRead と同じ要求を送るが、状態バイトが 1 でなくても
+// エラーにせず、値と状態をそのまま返す（recfriio の RegRead と同じ意味）。
+// UT100B の復調器は読み出しに状態 0 を返すが、値は返ってくる。
+func (b *Bridge) RegReadStatus(addr, reg uint8) (value uint8, ok bool, err error) {
+	data, err := b.rawCommand(ReqRegRead, uint16(addr)|uint16(reg)<<8, 0, 2)
+	if err != nil {
+		return 0, false, err
+	}
+	return data[1], data[0] == 1, nil
+}
+
+// RegWriteStatus は RegWrite と同じ要求を送るが、状態バイトが 1 でなくても
+// エラーにせず、状態だけを返す（recfriio の RegWrite と同じ意味）。
+func (b *Bridge) RegWriteStatus(addr, reg, value uint8) (ok bool, err error) {
+	data, err := b.rawCommand(ReqRegWrite, uint16(addr)|uint16(reg)<<8, uint16(value), 2)
+	if err != nil {
+		return false, err
+	}
+	return len(data) > 0 && data[0] == 1, nil
+}
+
 // RegReadMode は RegRead に wIndex の mode を付けたもの（.sys 解析の 0x02、mode=1 の読み出し用）。
 func (b *Bridge) RegReadMode(addr, reg uint8, mode uint16) (value uint8, err error) {
 	data, err := b.command(ReqRegRead, uint16(addr)|uint16(reg)<<8, mode, 1)

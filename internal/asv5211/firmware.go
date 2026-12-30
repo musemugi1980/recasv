@@ -66,6 +66,13 @@ var knownFirmware = map[string]struct {
 	"b45d510200a1690b3ca358d93de13f40e1d3567b663c17e773349ad96f597aa8": {
 		LinuxFirmwareIndex, "PLEX の Linux ローダー (loader.ko) の firmware",
 	},
+	// QRS-UT100B の主の版。付属 CD の ROBRO Origin ローダー
+	// （Quixun_AS11Loader.sys）から取り出した。起動アドレスは PLEX の
+	// Linux 版と同じ 0x5399 で、イメージは 1 バイトだけ異なる。
+	// このローダーの格納は系統 A（暗号化の後に +1）だった。
+	"1f70eb5934456b3b78b0c5ff09a1713e55449cfcd40cc3bcc6a9762f00ec08a0": {
+		LinuxFirmwareIndex, "Quixun QRS-UT100B 用ドライバー (ROBRO Origin) の firmware",
+	},
 	// PLEX の Windows BDA ローダーの版。
 	"5db39facda140bdcb3a238dad10da5aac752a1ba3aaf17e2239f8d79a0ad6a2a": {
 		BDAFirmwareIndex, "PLEX の Windows BDA ローダーが送る firmware",

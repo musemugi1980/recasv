@@ -266,13 +266,10 @@ func (b *Board) StartKeepalive() {
 					fmt.Fprintf(b.Log, "keepalive: ASIC の状態の読み出しに失敗: %v\n", err)
 				}
 			case <-watchdogTick.C:
-				// 要求 0x22 の応答の長さは機種で違う。GV-MACTV の純正ファームは
-				// wLength=1（状態バイトだけ）でないと STALL する（実機確認）。
-				// ほかは rechz2w で実績のある wLength=2 の形で送る。
-				send := b.bridge.Send
-				if b.Profile.WatchdogRaw {
-					send = b.bridge.RawSend
-				}
+				// 要求 0x22 は wLength=1（状態バイトだけ）で送る。
+				// 実機確認した 3 つのファーム（MACTV／HZ2W／UT100B）すべてで、
+				// wLength=2 の形は STALL した（2026-12-30）。
+				send := b.bridge.RawSend
 				if _, err := send(asv5211.ReqWatchdog, 0, 0, 1); err != nil {
 					fmt.Fprintf(b.Log, "keepalive: 要求 0x22（wValue 0）に失敗: %v\n", err)
 					continue

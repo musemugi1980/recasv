@@ -128,14 +128,18 @@ func (t *UT100B) regWrite(e *utErrs, addr, reg, value uint8) {
 	if e.err != nil {
 		return
 	}
-	e.do(t.br.RegWrite(addr, reg, value))
+	// recfriio と同じく、状態が 1 でなくても失敗にはしない。
+	_, err := t.br.RegWriteStatus(addr, reg, value)
+	e.do(err)
 }
 
 func (t *UT100B) regRead(e *utErrs, addr, reg uint8) uint8 {
 	if e.err != nil {
 		return 0
 	}
-	v, _, err := t.br.RegRead(addr, reg)
+	// この基板の復調器は読み出しに状態 0 を返す（値は返る）。
+	// recfriio は状態を見ずに値を使うので、それに合わせる。
+	v, _, err := t.br.RegReadStatus(addr, reg)
 	e.do(err)
 	return v
 }
@@ -213,13 +217,14 @@ func (t *UT100B) Init() error {
 	t.gpio(&e, utGPIOCardReset, 0xff)
 	t.wait(100)
 
-	// ASIE5606 がどちらのアドレスで答えるか、どの版かを見る
+	// ASIE5606 がどちらのアドレスで答えるか、どの版かを見る。
+	// recfriio と同じく、状態（ok）でアドレスを判別する。
 	if e.err == nil {
-		identity, ok, err := t.br.RegRead(t.cardAddr, utCardIdentity)
+		identity, ok, err := t.br.RegReadStatus(t.cardAddr, utCardIdentity)
 		e.do(err)
 		if e.err == nil && !ok {
 			t.cardAddr = utCardHDP
-			identity, _, err = t.br.RegRead(t.cardAddr, utCardIdentity)
+			identity, _, err = t.br.RegReadStatus(t.cardAddr, utCardIdentity)
 			e.do(err)
 		}
 		if identity&7 == 6 {
@@ -227,7 +232,8 @@ func (t *UT100B) Init() error {
 		}
 	}
 	if e.err == nil {
-		_, err := t.br.HighSpeed()
+		// recfriio は答えの状態も中身も見ない（送るだけ）。
+		_, err := t.br.RawSend(0x0a, 0, 0, 1)
 		e.do(err)
 	}
 	t.wait(30)

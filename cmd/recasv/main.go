@@ -2,8 +2,7 @@
 // Copyright (c) 2026 musemugi1980
 
 // recasv は ASICEN ASV5211 系の USB 地デジチューナー（GV-MACTV、
-// QRS-UT100B）を直接操作する CLI。設計は DESIGN.md、
-// 手順の根拠は GV-MACTV 調査メモ。
+// QRS-UT100B）を直接操作する CLI。設計は DESIGN.md、手順の根拠は GV-MACTV の実機調査メモ。
 package main
 
 import (

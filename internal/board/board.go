@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 musemugi1980
 //
-// 手順と値は GV-MACTV の実機調査（GV-MACTV 調査メモ）と
+// 手順と値は GV-MACTV の実機調査メモと
 // maimainoue/px4_drv の docs/devices/hz2w.md（周期的な処理と閉じる手順）による。
 
 // Package board は ASV5211 系基板の共通部分（warm を開く、ファームウェア送信、

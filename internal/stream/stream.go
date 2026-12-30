@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 musemugi1980
 //
-// フィルタ経路と開始の手順は GV-MACTV の実機確認（GV-MACTV 調査メモ
-// §5、rechz2w の FilterPathStart と同じ形）による。CW 交換の形は rechz2w の
+// フィルタ経路と開始の手順は GV-MACTV の実機確認
+// （rechz2w の FilterPathStart と同じ形）による。CW 交換の形は rechz2w の
 // internal/stream の CWExchanger を土台に、カードへの ECM 送信を
 // reccommon/bcas の APDU 組み立てに置き換えたもの。
 

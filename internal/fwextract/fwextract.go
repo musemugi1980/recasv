@@ -2,7 +2,7 @@
 // Copyright (c) 2026 musemugi1980
 //
 // 抽出の形式（格納の変換、穴の位置、起動アドレスの置き場所）は、
-// GV-MACTV の Mac ドライバーの実機調査（GV-MACTV 調査メモ）と、
+// GV-MACTV の Mac ドライバーの実機調査と、
 // asicen-userland／px4_drv fwtool の公開資料による。
 
 // Package fwextract は、手元の公式ドライバから ASV5211 のファームウェアを

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT
 //
 // このファイルは新規のコードである。計算式と値は、次の資料による。
-// - hz2w_seed.py（Python 試作）
+// - HZ2W のシード計算の Python 試作（hz2w_seed.py）
 // - RANDOM_SEED_ANALYSIS.md
 // - UNLOCK_ANALYSIS.md
 // - IODATA_GV-MVP-HZ2W_HDTV_BDA.sys（v1.07.01.36）の静的解析
@@ -25,8 +25,7 @@
 // 確認済み（Te0[0]=c66363a5、Td0[0]=51f4a750、Rcon=01 02 04 … 36）。
 
 // Package seed は HZ2W の解除シード計算をホスト側で再現する。
-// Python 試作（hz2w_seed.py）の
-// Go への忠実な移植である。Go 標準ライブラリの crypto/aes の暗号化を
+// Python 試作（hz2w_seed.py）の Go への忠実な移植である。Go 標準ライブラリの crypto/aes の暗号化を
 // そのまま使うのではなく、H のアルゴリズムを移植している。
 // 計算したシードは、mAgicTV 起動時の USB キャプチャ（2026-11-30）で得た
 // 観測シードと照合済みである：table2:1、input2=01..10、

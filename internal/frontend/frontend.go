@@ -2,7 +2,7 @@
 // Copyright (c) 2026 musemugi1980
 //
 // MJ110 の表と手順は GV-MACTV の Mac ドライバー（IODataUsbDTV kext）の
-// 静的解析と実機確認（GV-MACTV 調査メモ §4）による。
+// 静的解析と実機確認による。
 // UT100B の手順は recfriio（waya0125）の internal/ut100b による。
 
 // Package frontend は機種ごとのフロントエンド（復調器＋チューナー）の

@@ -2,8 +2,7 @@
 // SPDX-License-Identifier: MIT
 //
 // seed パッケージのテスト。Python 試作
-// （test_hz2w_seed.py）と
-// 同じ観点で検証する。
+// （test_hz2w_seed.py）と同じ観点で検証する。
 //
 // 検証の階層：
 //   - 標準 AES-128（FIPS-197 テストベクタ）— 0x1de94 相当の確認。

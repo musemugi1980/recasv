@@ -6,8 +6,8 @@
 // ペイロード計算を持つ。計算関数は mtvManager.exe の FUN_00510920 で、
 // 直前の 4B 読み値と固定 8B 定数 K だけから決まる（周波数・チューナ番号・
 // 時刻・乱数は使わない）。このファイルは、報告書
-// TEN_BYTE_WRITE_ANALYSIS.md §3 の
-// Python 実装 (mtvmanager_ghidra/compute_10b.py) を Go に忠実に写したもの。
+// TEN_BYTE_WRITE_ANALYSIS.md §3 の Python 実装
+// (mtvmanager_ghidra/compute_10b.py) を Go に忠実に写したもの。
 // 観測 3 ペアと、実バイナリのエミュレータによるランダム 12 件で検証済み。
 package tenbyte
 
